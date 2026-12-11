@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+qwen-0.5b-finetuned/
+# Keep 988 MB base weights local; cloud builds auto-fetch Qwen/Qwen2.5-0.5B via model_service.py
+model.safetensors

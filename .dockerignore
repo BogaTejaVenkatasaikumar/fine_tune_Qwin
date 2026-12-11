@@ -1,0 +1,7 @@
+.git/
+.gitignore
+__pycache__/
+*.py[cod]
+*.log
+.env
+qwen-0.5b-finetuned/

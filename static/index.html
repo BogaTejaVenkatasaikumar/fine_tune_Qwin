@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen2.5-0.5B Chat</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --user-bg: #eff6ff;
+      --user-border: #bfdbfe;
+      --code-bg: #f1f5f9;
+      --danger: #dc2626;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn.danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .welcome {
+      margin: auto;
+      max-width: 640px;
+      width: 100%;
+      text-align: center;
+    }
+    .welcome h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .welcome p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      text-align: left;
+    }
+    .starter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .starter-btn:hover {
+      border-color: var(--accent);
+      box-shadow: 0 1px 4px rgba(37, 99, 235, 0.08);
+    }
+
+    .msg-row {
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .msg-row.user { align-items: flex-end; }
+    .msg-row.assistant { align-items: flex-start; }
+
+    .msg-bubble {
+      padding: 11px 15px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 85%;
+      word-wrap: break-word;
+    }
+    .msg-row.user .msg-bubble {
+      background: var(--user-bg);
+      border-color: var(--user-border);
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.assistant .msg-bubble {
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-bubble code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .msg-bubble pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .msg-bubble pre code { background: transparent; padding: 0; }
+
+    .cursor {
+      display: inline-block;
+      width: 6px;
+      height: 14px;
+      background: var(--accent);
+      margin-left: 3px;
+      vertical-align: middle;
+      animation: blink 0.9s infinite;
+    }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+    .composer-wrap {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 14px 20px 16px;
+    }
+    .composer {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .composer textarea {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.45;
+      resize: none;
+      min-height: 44px;
+      max-height: 150px;
+      outline: none;
+    }
+    .composer textarea:focus { border-color: var(--accent); background: var(--surface); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="title">Qwen2.5-0.5B Chat</div>
+        <button class="btn" id="clearBtn" type="button">Clear</button>
+      </div>
+    </header>
+
+    <main class="chat-scroll" id="chatScroll">
+      <div class="welcome" id="welcomeScreen">
+        <h1>Ask a question</h1>
+        <p>Local Qwen2.5-0.5B fine-tuned assistant</p>
+        <div class="starter-grid">
+          <button class="starter-btn" data-prompt="What is the difference between a list and a tuple?">
+            What is the difference between a list and a tuple?
+          </button>
+          <button class="starter-btn" data-prompt="What is the KV cache in Transformer inference?">
+            What is the KV cache in Transformer inference?
+          </button>
+          <button class="starter-btn" data-prompt="What is the difference between a bi-encoder and a cross-encoder?">
+            What is the difference between a bi-encoder and a cross-encoder?
+          </button>
+          <button class="starter-btn" data-prompt="What is the difference between WSGI and ASGI in Python?">
+            What is the difference between WSGI and ASGI in Python?
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="composer-wrap">
+      <div class="composer">
+        <textarea id="promptInput" placeholder="Ask a question..." rows="1"></textarea>
+        <button class="btn primary" id="sendBtn" type="button">Send</button>
+        <button class="btn danger" id="stopBtn" type="button" style="display:none;">Stop</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const els = {
+      clearBtn: document.getElementById("clearBtn"),
+      chatScroll: document.getElementById("chatScroll"),
+      welcomeScreen: document.getElementById("welcomeScreen"),
+      promptInput: document.getElementById("promptInput"),
+      sendBtn: document.getElementById("sendBtn"),
+      stopBtn: document.getElementById("stopBtn"),
+    };
+
+    const state = {
+      history: [],
+      streaming: false,
+      abortController: null,
+    };
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatMarkdown(text) {
+      const codeBlocks = [];
+      let safe = escapeHtml(text).replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${code.trimEnd()}</code></pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+      safe = safe
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\n/g, "<br>");
+      return safe.replace(/@@CODEBLOCK_(\d+)@@/g, (_, i) => codeBlocks[Number(i)]);
+    }
+
+    function setStreaming(active) {
+      state.streaming = active;
+      els.sendBtn.style.display = active ? "none" : "inline-flex";
+      els.stopBtn.style.display = active ? "inline-flex" : "none";
+      els.clearBtn.disabled = active;
+    }
+
+    function createBubble(role, initialText = "") {
+      if (els.welcomeScreen) {
+        els.welcomeScreen.style.display = "none";
+      }
+      const row = document.createElement("div");
+      row.className = `msg-row ${role}`;
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+      bubble.innerHTML = initialText ? formatMarkdown(initialText) : '<span class="cursor"></span>';
+      row.appendChild(bubble);
+      els.chatScroll.appendChild(row);
+      els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+      return bubble;
+    }
+
+    async function sendPrompt(textOverride = null) {
+      const prompt = (textOverride ?? els.promptInput.value).trim();
+      if (!prompt || state.streaming) return;
+      if (!textOverride) {
+        els.promptInput.value = "";
+        els.promptInput.style.height = "auto";
+      }
+
+      createBubble("user", prompt);
+      const botBubble = createBubble("assistant");
+      const messages = [...state.history, { role: "user", content: prompt }];
+
+      let accumulated = "";
+      state.abortController = new AbortController();
+      setStreaming(true);
+
+      try {
+        const res = await fetch("/api/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: state.abortController.signal,
+          body: JSON.stringify({ messages }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop();
+
+          for (const frame of frames) {
+            if (!frame.startsWith("data: ")) continue;
+            const payload = JSON.parse(frame.slice(6));
+            if (payload.type === "token") {
+              accumulated += payload.text;
+              botBubble.innerHTML = formatMarkdown(accumulated) + '<span class="cursor"></span>';
+              els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+            } else if (payload.type === "done") {
+              accumulated = payload.text || accumulated;
+            } else if (payload.type === "error") {
+              throw new Error(payload.message || "Generation failed.");
+            }
+          }
+        }
+
+        botBubble.innerHTML = formatMarkdown(accumulated || "(empty response)");
+        if (accumulated) {
+          state.history.push({ role: "user", content: prompt });
+          state.history.push({ role: "assistant", content: accumulated });
+        }
+      } catch (err) {
+        if (err.name === "AbortError") {
+          botBubble.innerHTML = formatMarkdown(accumulated || "(stopped)");
+        } else {
+          botBubble.innerHTML = `<span style="color:#dc2626;">Error: ${escapeHtml(err.message)}</span>`;
+        }
+      } finally {
+        state.abortController = null;
+        setStreaming(false);
+      }
+    }
+
+    els.sendBtn.onclick = () => sendPrompt();
+    els.stopBtn.onclick = () => state.abortController?.abort();
+    els.clearBtn.onclick = () => {
+      state.history = [];
+      els.chatScroll.querySelectorAll(".msg-row").forEach((n) => n.remove());
+      els.welcomeScreen.style.display = "block";
+    };
+
+    els.promptInput.addEventListener("input", () => {
+      els.promptInput.style.height = "auto";
+      els.promptInput.style.height = `${Math.min(els.promptInput.scrollHeight, 150)}px`;
+    });
+    els.promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt();
+      }
+    });
+
+    document.querySelectorAll(".starter-btn").forEach((btn) => {
+      btn.onclick = () => sendPrompt(btn.dataset.prompt);
+    });
+  </script>
+</body>
+</html>
