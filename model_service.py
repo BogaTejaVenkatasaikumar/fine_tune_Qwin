@@ -78,9 +78,20 @@ class QwenTutorService:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
         use_cuda = torch.cuda.is_available()
-        use_bf16 = use_cuda and torch.cuda.is_bf16_supported()
-        self.dtype = torch.bfloat16 if use_bf16 else (torch.float16 if use_cuda else torch.float32)
-        self.device_label = torch.cuda.get_device_name(0) if use_cuda else "CPU"
+        if device_map is None:
+            # ZeroGPU mocks cuda.is_available() at startup before a GPU is attached
+            self.dtype = torch.bfloat16 if use_cuda else torch.float32
+            self.device_label = "ZeroGPU" if use_cuda else "CPU"
+        else:
+            try:
+                use_bf16 = use_cuda and torch.cuda.is_bf16_supported()
+                self.dtype = (
+                    torch.bfloat16 if use_bf16 else (torch.float16 if use_cuda else torch.float32)
+                )
+                self.device_label = torch.cuda.get_device_name(0) if use_cuda else "CPU"
+            except Exception:
+                self.dtype = torch.float32
+                self.device_label = "CPU"
 
         weights_file = base_dir / "model.safetensors"
         base_source = (
@@ -101,7 +112,8 @@ class QwenTutorService:
                 raise RuntimeError(
                     f"{adapter_weights} is a Git LFS pointer. Run 'git lfs pull' or commit the adapter weights before deploying."
                 )
-            peft_model = PeftModel.from_pretrained(base_model, adapter_dir)
+            peft_kwargs = {"torch_device": "cpu"} if device_map is None else {}
+            peft_model = PeftModel.from_pretrained(base_model, adapter_dir, **peft_kwargs)
             if merge_adapter:
                 # Fuse LoRA + TrainableTokensLayer into base weights to eliminate per-token overhead
                 self.model = peft_model.merge_and_unload()
