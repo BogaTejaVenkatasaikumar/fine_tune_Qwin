@@ -60,6 +60,7 @@ class QwenTutorService:
         *,
         load_adapter: bool = True,
         merge_adapter: bool = True,
+        device_map: str | None = "auto",
     ):
         self.base_dir = base_dir
         self.adapter_dir = adapter_dir
@@ -87,10 +88,12 @@ class QwenTutorService:
             if (not weights_file.is_file() or _is_lfs_pointer(weights_file))
             else base_dir
         )
+        load_kwargs: dict = {"dtype": self.dtype}
+        if device_map is not None:
+            load_kwargs["device_map"] = device_map
         base_model = AutoModelForCausalLM.from_pretrained(
             base_source,
-            dtype=self.dtype,
-            device_map="auto",
+            **load_kwargs,
         )
         if self.has_adapter:
             adapter_weights = adapter_dir / "adapter_model.safetensors"

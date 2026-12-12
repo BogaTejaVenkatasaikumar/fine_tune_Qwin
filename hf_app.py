@@ -1,11 +1,17 @@
-"""Gradio entrypoint for free Hugging Face Spaces deployment."""
+"""Gradio entrypoint for free Hugging Face Spaces deployment (ZeroGPU and CPU)."""
 
 import gradio as gr
+import torch
+
+try:
+    import spaces
+except ImportError:
+    spaces = None
 
 from model_service import QwenTutorService
 
 DEFAULT_SYSTEM_PROMPT = "You are a helpful AI engineering and Python tutor."
-service = QwenTutorService()
+service = QwenTutorService(device_map=None if spaces is not None else "auto")
 
 
 def _extract_text(content) -> str:
@@ -22,7 +28,15 @@ def _extract_text(content) -> str:
     return str(content) if content is not None else ""
 
 
+def _maybe_gpu(fn):
+    return spaces.GPU(fn) if spaces is not None else fn
+
+
+@_maybe_gpu
 def respond(message: str, history):
+    if spaces is not None and torch.cuda.is_available() and service.model.device.type != "cuda":
+        service.model.to(device="cuda", dtype=torch.bfloat16)
+
     messages = [{"role": "system", "content": DEFAULT_SYSTEM_PROMPT}]
     for item in history or []:
         if isinstance(item, dict):
